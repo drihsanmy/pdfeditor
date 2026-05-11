@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>PDF Annotator</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+  <style>
+  :root {
+    --primary-color: #4285f4;
+    --secondary-color: #f1f3f4;
+    --accent-color: #34a853;
+    --danger-color: #ea4335;
+    --text-color: #202124;
+    --light-text: #5f6368;
+    --border-color: #dadce0;
+  }
+  
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  
+  body {
+    font-family: 'Roboto', Arial, sans-serif;
+    line-height: 1.6;
+    color: var(--text-color);
+    background-color: #f8f9fa;
+    padding: 20px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  
+  h2 {
+    color: var(--primary-color);
+    text-align: center;
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border-color);
+  }
+  
+  input[type="file"] {
+    padding: 10px 15px;
+    border-radius: 4px;
+    border: 1px solid var(--border-color);
+    background-color: white;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-size: 14px;
+    display: block;
+    margin: 0 auto 20px;
+    width: 100%;
+  }
+  
+  #controls {
+    margin: 20px 0;
+    padding: 15px;
+    background-color: white;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+  
+  button {
+    padding: 8px 15px;
+    background-color: var(--primary-color);
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+    font-size: 14px;
+  }
+  
+  button:hover {
+    background-color: #3367d6;
+  }
+  
+  #pdf-container-wrapper {
+    margin: 20px 0;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background-color: white;
+    padding: 10px;
+    overflow: auto;
+  }
+  
+  #pdf-container {
+    position: relative;
+    display: inline-block;
+    margin: 0 auto;
+  }
+  
+  canvas {
+    display: block;
+    border-radius: 4px;
+  }
+  
+  .draggable-text {
+    position: absolute;
+    cursor: move;
+    user-select: none;
+    padding: 5px 8px;
+    background: rgba(255,255,255,0.9);
+    border-radius: 4px;
+    min-width: 60px;
+    min-height: 20px;
+    outline: none;
+  }
+  
+  .draggable-image {
+    position: absolute;
+    cursor: move;
+    user-select: none;
+    max-width: 200px;
+    max-height: 200px;
+    object-fit: contain;
+  }
+  
+  label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 14px;
+    color: var(--text-color);
+  }
+  
+  input[type="number"],
+  select {
+    padding: 6px 10px;
+    border-radius: 4px;
+    border: 1px solid var(--border-color);
+    font-size: 14px;
+  }
+  
+  input[type="color"] {
+    width: 30px;
+    height: 30px;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    padding: 2px;
+    background: white;
+  }
+  
+  input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+  }
+  
+  @media (max-width: 768px) {
+    body {
+      padding: 10px;
+    }
+    
+    #controls {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
+  </style>
+</head>
+<body>
+  <h2>Annotate PDF</h2>
+  <input type="file" id="file-input" accept="application/pdf" />
+  <div id="controls">
+    <button onclick="prevPage()">Previous</button>
+    <span>Page: <span id="page-num">1</span> / <span id="page-count">?</span></span>
+    <button onclick="nextPage()">Next</button>
+    &nbsp;&nbsp;
+    <button onclick="addText()">Add Text</button>
+    <button onclick="addImage()">Add Singature / Image</button>
+    <label>Font Size:
+      <input type="number" id="font-size" value="16" min="1" max="100" />
+    </label>
+    <label>Font Family:
+      <select id="font-family">
+        <option value="Arial">Arial</option>
+        <option value="Verdana">Verdana</option>
+        <option value="Courier New">Courier New</option>
+        <option value="Times New Roman">Times New Roman</option>
+        <option value="Georgia">Georgia</option>
+        <option value="Comic Sans MS">Comic Sans MS</option>
+      </select>
+    </label>
+    <label>Color:
+      <input type="color" id="font-color" value="#000000">
+    </label>
+    <label>
+      <input type="checkbox" id="bold"> Bold
+    </label>
+    <label>
+      <input type="checkbox" id="italic"> Italic
+    </label>
+    <label>
+      <input type="checkbox" id="underline"> Underline
+    </label>
+    <button onclick="downloadPDF()">Download PDF</button>
+  </div>
+
+  <div id="pdf-container-wrapper">
+    <div id="pdf-container"></div>
+  </div>
+
+  <input type="file" id="image-input" accept="image/*" style="display: none;" />
+
+  <script>
+    let pdfDoc = null, currentPage = 1, scale = 2, pageCount = 0;
+    const container = document.getElementById('pdf-container');
+    let textElements = {}; // Store text elements per page as DOM nodes
+    let imageElements = {}; // Store image elements per page as DOM nodes
+
+    document.getElementById('file-input').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file || file.type !== "application/pdf") return;
+
+      const fileReader = new FileReader();
+      fileReader.onload = function() {
+        const typedarray = new Uint8Array(this.result);
+        pdfjsLib.getDocument(typedarray).promise.then(pdf => {
+          pdfDoc = pdf;
+          pageCount = pdf.numPages;
+          document.getElementById('page-count').textContent = pageCount;
+          textElements = {}; // Reset
+          imageElements = {}; // Reset
+          currentPage = 1;
+          renderPage(currentPage);
+        });
+      };
+      fileReader.readAsArrayBuffer(file);
+    });
+
+    function renderPage(num) {
+      pdfDoc.getPage(num).then(page => {
+        const viewport = page.getViewport({ scale: scale });
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+
+        container.innerHTML = '';
+        container.style.width = canvas.width + 'px';
+        container.style.height = canvas.height + 'px';
+        container.appendChild(canvas);
+
+        const renderContext = { canvasContext: context, viewport: viewport };
+        page.render(renderContext).promise.then(() => {
+          document.getElementById('page-num').textContent = num;
+
+          // Add back all draggable texts for this page
+          if (textElements[num]) {
+            textElements[num].forEach(el => {
+              container.appendChild(el);
+              makeDraggable(el);
+            });
+          }
+
+          // Add back all draggable images for this page
+          if (imageElements[num]) {
+            imageElements[num].forEach(el => {
+              container.appendChild(el);
+              makeDraggable(el);
+            });
+          }
+        });
+      });
+    }
+
+    function prevPage() {
+      if (currentPage <= 1) return;
+      saveCurrentStates();
+      currentPage--;
+      renderPage(currentPage);
+    }
+
+    function nextPage() {
+      if (currentPage >= pageCount) return;
+      saveCurrentStates();
+      currentPage++;
+      renderPage(currentPage);
+    }
+
+    function addText() {
+      const div = document.createElement('div');
+      div.contentEditable = true;
+      div.className = 'draggable-text';
+      div.innerText = 'Edit me';
+      div.style.top = '50px';
+      div.style.left = '50px';
+      div.style.color = document.getElementById('font-color').value;
+      div.style.fontSize = document.getElementById('font-size').value + 'px';
+      div.style.fontFamily = document.getElementById('font-family').value;
+
+      // Apply text styles based on checkboxes
+      if (document.getElementById('bold').checked) div.style.fontWeight = 'bold';
+      if (document.getElementById('italic').checked) div.style.fontStyle = 'italic';
+      if (document.getElementById('underline').checked) div.style.textDecoration = 'underline';
+
+      makeDraggable(div);
+      container.appendChild(div);
+
+      if (!textElements[currentPage]) textElements[currentPage] = [];
+      textElements[currentPage].push(div);
+    }
+
+    function addImage() {
+      const imageInput = document.getElementById('image-input');
+      imageInput.click();
+      
+      imageInput.onchange = function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        
+        const reader = new FileReader();
+        reader.onload = function(event) {
+          const img = new Image();
+          img.src = event.target.result;
+          img.className = 'draggable-image';
+          img.style.top = '50px';
+          img.style.left = '50px';
+          
+          makeDraggable(img);
+          container.appendChild(img);
+          
+          if (!imageElements[currentPage]) imageElements[currentPage] = [];
+          imageElements[currentPage].push(img);
+        };
+        reader.readAsDataURL(file);
+      };
+    }
+
+    function makeDraggable(el) {
+      let isDragging = false, offsetX = 0, offsetY = 0;
+
+      el.addEventListener('mousedown', e => {
+        isDragging = true;
+        offsetX = e.offsetX;
+        offsetY = e.offsetY;
+        el.style.zIndex = 1000;
+      });
+
+      document.addEventListener('mousemove', e => {
+        if (isDragging) {
+          const rect = container.getBoundingClientRect();
+          el.style.left = `${e.clientX - rect.left - offsetX}px`;
+          el.style.top = `${e.clientY - rect.top - offsetY}px`;
+        }
+      });
+
+      document.addEventListener('mouseup', () => {
+        isDragging = false;
+      });
+    }
+
+    function saveCurrentStates() {
+      const texts = container.querySelectorAll('.draggable-text');
+      textElements[currentPage] = Array.from(texts);
+      
+      const images = container.querySelectorAll('.draggable-image');
+      imageElements[currentPage] = Array.from(images);
+    }
+
+    function downloadPDF() {
+      const allPages = [];
+
+      async function capturePage(pageNum) {
+        return new Promise(resolve => {
+          renderPage(pageNum);
+          setTimeout(() => {
+            html2canvas(container, { scale: 2 }).then(canvas => {
+              allPages.push(canvas.toDataURL('image/jpeg', 1.0));
+              resolve();
+            });
+          }, 700); // Delay to ensure page is rendered
+        });
+      }
+
+      (async () => {
+        const savedPage = currentPage;
+        saveCurrentStates();
+
+        for (let i = 1; i <= pageCount; i++) {
+          await capturePage(i);
+        }
+
+        const pdf = new jspdf.jsPDF();
+        for (let i = 0; i < allPages.length; i++) {
+          const img = allPages[i];
+          const props = pdf.getImageProperties(img);
+          const pdfWidth = pdf.internal.pageSize.getWidth();
+          const pdfHeight = (props.height * pdfWidth) / props.width;
+          if (i > 0) pdf.addPage();
+          pdf.addImage(img, 'JPEG', 0, 0, pdfWidth, pdfHeight);
+        }
+
+        pdf.save('annotated.pdf');
+        currentPage = savedPage;
+        renderPage(currentPage);
+      })();
+    }
+  </script>
+</body>
+</html>

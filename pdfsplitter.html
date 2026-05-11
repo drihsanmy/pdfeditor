@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Splitter</title>
+      <style>
+  :root {
+    --primary-color: #4285f4;
+    --secondary-color: #f1f3f4;
+    --accent-color: #34a853;
+    --danger-color: #ea4335;
+    --text-color: #202124;
+    --light-text: #5f6368;
+    --border-color: #dadce0;
+  }
+  
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  
+  body {
+    font-family: 'Roboto', Arial, sans-serif;
+    line-height: 1.6;
+    color: var(--text-color);
+    background-color: #f8f9fa;
+    padding: 20px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  
+  h1 {
+    color: var(--primary-color);
+    text-align: center;
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border-color);
+  }
+  
+  .container {
+    background-color: white;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  }
+  
+  button, input[type="file"] {
+    padding: 10px 15px;
+    border-radius: 4px;
+    border: none;
+    background-color: var(--primary-color);
+    color: white;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-size: 14px;
+    margin-bottom: 15px;
+  }
+  
+  input[type="file"] {
+    background-color: white;
+    color: var(--text-color);
+    border: 1px solid var(--border-color);
+  }
+  
+  button:hover {
+    background-color: #3367d6;
+  }
+  
+  input[type="text"], input[type="number"], select {
+    padding: 10px 15px;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    font-size: 14px;
+    margin-bottom: 15px;
+    width: 100%;
+  }
+  
+  .form-group {
+    margin-bottom: 15px;
+  }
+  
+  label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: 500;
+  }
+  
+  .radio-group {
+    margin: 15px 0;
+    display: flex;
+    gap: 15px;
+  }
+  
+  .radio-label {
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+  }
+  
+  .radio-label input {
+    margin-right: 8px;
+  }
+  
+  .range-inputs {
+    margin: 15px 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  
+  .range-inputs input {
+    flex: 1;
+    min-width: 100px;
+  }
+  
+  #addedRanges {
+    margin: 15px 0;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    padding: 10px;
+    background-color: white;
+  }
+  
+  #addedRanges div {
+    padding: 10px;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  
+  #addedRanges div:last-child {
+    border-bottom: none;
+  }
+  
+  #result {
+    margin-top: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  
+  .download-link {
+    display: inline-block;
+    padding: 10px 15px;
+    background-color: var(--accent-color);
+    color: white;
+    text-decoration: none;
+    border-radius: 4px;
+    transition: background-color 0.2s ease;
+  }
+  
+  .download-link:hover {
+    background-color: #2d9246;
+  }
+  
+  @media (max-width: 768px) {
+    .radio-group {
+      flex-direction: column;
+      gap: 8px;
+    }
+  }
+</style>
+</head>
+<body>
+    <div class="container">
+        <h1>Split PDF</h1>
+        <input type="file" id="pdfFile" accept=".pdf" />
+        
+        <div>
+            <label>
+                <input type="radio" name="splitType" value="pages" checked /> Split by Pages
+            </label>
+            <label>
+                <input type="radio" name="splitType" value="range" /> Split by Range
+            </label>
+        </div>
+
+        <div id="pagesOption">
+            <input type="number" id="splitPages" placeholder="Pages per split (e.g., 5)" />
+        </div>
+        
+        <div id="rangeOptions" style="display: none;">
+            <div class="range-inputs">
+                <input type="number" class="startPage" placeholder="Start Page" />
+                <input type="number" class="endPage" placeholder="End Page" />
+                <button id="addRangeBtn">Add Range</button>
+            </div>
+            <div id="addedRanges"></div>
+        </div>
+
+        <button id="splitBtn">Split PDF</button>
+        <div id="result"></div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+    <script>
+        // Toggle input fields based on the selected splitting method
+        document.querySelectorAll('input[name="splitType"]').forEach(input => {
+            input.addEventListener('change', function () {
+                if (this.value === 'pages') {
+                    document.getElementById("pagesOption").style.display = "block";
+                    document.getElementById("rangeOptions").style.display = "none";
+                } else {
+                    document.getElementById("pagesOption").style.display = "none";
+                    document.getElementById("rangeOptions").style.display = "block";
+                }
+            });
+        });
+
+        // Add page range input
+        document.getElementById("addRangeBtn").addEventListener("click", () => {
+            const startPage = parseInt(document.querySelector(".startPage").value, 10);
+            const endPage = parseInt(document.querySelector(".endPage").value, 10);
+            const rangesDiv = document.getElementById("addedRanges");
+
+            if (isNaN(startPage) || isNaN(endPage) || startPage <= 0 || endPage <= 0 || startPage > endPage) {
+                alert("Please enter a valid start and end page.");
+                return;
+            }
+
+            const rangeText = `Range: ${startPage}-${endPage}`;
+            const rangeDiv = document.createElement("div");
+            rangeDiv.textContent = rangeText;
+
+            // Add range to the list
+            const rangeObj = { start: startPage, end: endPage };
+            rangeDiv.dataset.range = JSON.stringify(rangeObj);
+            rangesDiv.appendChild(rangeDiv);
+
+            // Clear inputs
+            document.querySelector(".startPage").value = '';
+            document.querySelector(".endPage").value = '';
+        });
+
+        document.getElementById("splitBtn").addEventListener("click", async () => {
+            const fileInput = document.getElementById("pdfFile");
+            const splitType = document.querySelector('input[name="splitType"]:checked').value;
+            const file = fileInput.files[0];
+            
+            if (!file) {
+                alert("Please select a PDF file.");
+                return;
+            }
+
+            const fileReader = new FileReader();
+            fileReader.readAsArrayBuffer(file);
+            fileReader.onload = async () => {
+                const pdfBytes = new Uint8Array(fileReader.result);
+                const pdfDoc = await PDFLib.PDFDocument.load(pdfBytes);
+                const totalPages = pdfDoc.getPageCount();
+
+                let resultDiv = document.getElementById("result");
+                resultDiv.innerHTML = "";
+
+                if (splitType === "pages") {
+                    const splitPagesInput = document.getElementById("splitPages");
+                    const splitPages = parseInt(splitPagesInput.value, 10);
+
+                    if (isNaN(splitPages) || splitPages <= 0) {
+                        alert("Please enter a valid number of pages per split.");
+                        return;
+                    }
+
+                    const chunks = Math.ceil(totalPages / splitPages);
+                    for (let i = 0; i < chunks; i++) {
+                        const start = i * splitPages;
+                        const end = Math.min(start + splitPages, totalPages);
+
+                        const newPdfDoc = await PDFLib.PDFDocument.create();
+                        for (let j = start; j < end; j++) {
+                            const [copiedPage] = await newPdfDoc.copyPages(pdfDoc, [j]);
+                            newPdfDoc.addPage(copiedPage);
+                        }
+
+                        // Save and create download link
+                        const newPdfBytes = await newPdfDoc.save();
+                        const blob = new Blob([newPdfBytes], { type: "application/pdf" });
+                        const url = URL.createObjectURL(blob);
+                        const downloadLink = document.createElement("a");
+                        downloadLink.href = url;
+                        downloadLink.download = `split_${i + 1}.pdf`;
+                        downloadLink.textContent = `Download Split PDF ${i + 1}`;
+                        resultDiv.appendChild(downloadLink);
+                    }
+
+                } else if (splitType === "range") {
+                    const rangesDiv = document.getElementById("addedRanges");
+                    const ranges = Array.from(rangesDiv.children).map(rangeDiv => {
+                        const rangeObj = JSON.parse(rangeDiv.dataset.range);
+                        return rangeObj;
+                    });
+
+                    if (ranges.length === 0) {
+                        alert("Please add at least one range.");
+                        return;
+                    }
+
+                    for (const { start, end } of ranges) {
+                        if (start < 1 || end > totalPages) {
+                            alert("One of the ranges is out of bounds.");
+                            return;
+                        }
+
+                        const newPdfDoc = await PDFLib.PDFDocument.create();
+                        for (let i = start - 1; i < end; i++) {
+                            const [copiedPage] = await newPdfDoc.copyPages(pdfDoc, [i]);
+                            newPdfDoc.addPage(copiedPage);
+                        }
+
+                        // Save and create download link for range
+                        const newPdfBytes = await newPdfDoc.save();
+                        const blob = new Blob([newPdfBytes], { type: "application/pdf" });
+                        const url = URL.createObjectURL(blob);
+                        const downloadLink = document.createElement("a");
+                        downloadLink.href = url;
+                        downloadLink.download = `range_${start}-${end}.pdf`;
+                        downloadLink.textContent = `Download PDF Range (${start}-${end})`;
+                        resultDiv.appendChild(downloadLink);
+                    }
+                }
+            };
+        });
+    </script>
+</body>
+</html>

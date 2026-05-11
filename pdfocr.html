@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>PDF OCR Maker</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- Using Tesseract.js v4 with optimized worker -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@4/dist/tesseract.min.js"></script>
+    <style>
+  :root {
+    --primary-color: #4285f4;
+    --secondary-color: #f1f3f4;
+    --accent-color: #34a853;
+    --danger-color: #ea4335;
+    --text-color: #202124;
+    --light-text: #5f6368;
+    --border-color: #dadce0;
+  }
+  
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  
+  body {
+    font-family: 'Roboto', Arial, sans-serif;
+    line-height: 1.6;
+    color: var(--text-color);
+    background-color: #f8f9fa;
+    padding: 20px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  
+  h2 {
+    color: var(--primary-color);
+    text-align: center;
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border-color);
+  }
+  
+  .container {
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 20px;
+    background-color: white;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  }
+  
+  input[type="file"] {
+    padding: 10px 15px;
+    border-radius: 4px;
+    border: 1px solid var(--border-color);
+    background-color: white;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-size: 14px;
+    display: block;
+    margin: 10px 0 20px;
+    width: 100%;
+  }
+  
+  #status { 
+    margin-top: 10px; 
+    color: var(--light-text); 
+    white-space: pre-line; 
+    font-family: 'Roboto', sans-serif;
+    height: 150px;
+    overflow-y: auto;
+    border: 1px solid var(--border-color);
+    padding: 10px;
+    background: white;
+    border-radius: 4px;
+  }
+  
+  button { 
+    padding: 10px 15px;
+    background-color: var(--accent-color);
+    color: white; 
+    border: none; 
+    border-radius: 4px; 
+    cursor: pointer; 
+    margin: 10px 0;
+    font-size: 14px;
+    transition: background-color 0.2s ease;
+    width: 100%;
+  }
+  
+  button:hover {
+    background-color: #2d9246;
+  }
+  
+  button:disabled { 
+    background-color: var(--secondary-color);
+    color: var(--light-text);
+    cursor: not-allowed;
+  }
+  
+  .progress-container { 
+    width: 100%; 
+    background-color: var(--secondary-color); 
+    margin: 10px 0;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  
+  .progress-bar { 
+    width: 0%; 
+    height: 20px; 
+    background-color: var(--accent-color); 
+    text-align: center; 
+    line-height: 20px; 
+    color: white; 
+    transition: width 0.3s ease;
+  }
+  
+  .slider-container {
+    margin: 15px 0;
+  }
+  
+  .slider {
+    width: 100%;
+    -webkit-appearance: none;
+    height: 8px;
+    border-radius: 4px;
+    background: var(--secondary-color);
+    outline: none;
+  }
+  
+  .slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--primary-color);
+    cursor: pointer;
+  }
+  
+  .slider-labels {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 5px;
+    color: var(--light-text);
+    font-size: 14px;
+  }
+  
+  .option-group {
+    margin: 15px 0;
+  }
+  
+  label {
+    color: var(--text-color);
+    font-size: 14px;
+    margin-bottom: 5px;
+    display: block;
+  }
+  
+  select {
+    padding: 8px 12px;
+    border-radius: 4px;
+    border: 1px solid var(--border-color);
+    background-color: white;
+    width: 100%;
+    font-size: 14px;
+  }
+  
+  input[type="checkbox"] {
+    margin-right: 8px;
+  }
+  
+  @media (max-width: 768px) {
+    body {
+      padding: 10px;
+    }
+    
+    .container {
+      padding: 15px;
+    }
+  }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Make PDF OCR</h2>
+    
+    <div class="input-group">
+      <label for="pdfInput">Select a PDF file:</label><br>
+      <input type="file" id="pdfInput" accept="application/pdf" />
+    </div>
+    
+    <div class="slider-container">
+      <label for="resolutionSlider">Image Resolution: <span id="resolutionValue">3.0x</span></label>
+      <input type="range" id="resolutionSlider" class="slider" min="10" max="50" value="30" step="5">
+      <div class="slider-labels">
+        <span>Standard (Faster)</span>
+        <span>Ultra High (Slower)</span>
+      </div>
+    </div>
+    
+    <div class="option-group">
+      <label for="imageFormat">Image Format:</label>
+      <select id="imageFormat">
+        <option value="png">PNG (Lossless - Sharper)</option>
+        <option value="jpeg">JPEG (Smaller Files)</option>
+      </select>
+      
+      <div id="jpegOptions" style="margin-top: 10px; display: none;">
+        <label for="jpegQuality">JPEG Quality: <span id="jpegQualityValue">95%</span></label>
+        <input type="range" id="jpegQuality" min="50" max="100" value="95" class="slider">
+      </div>
+    </div>
+    
+    <div class="option-group">
+      <input type="checkbox" id="enhanceText" unchecked>
+      <label for="enhanceText">Enhance text for better OCR (make image grayscale)</label>
+    </div>
+    
+    <button id="processBtn" disabled>Convert & Download</button>
+    
+    <div class="progress-container">
+      <div id="progressBar" class="progress-bar">0%</div>
+    </div>
+    
+    <p id="status">Select a PDF file to begin</p>
+  </div>
+
+  <script>
+    // Initialize PDF.js worker
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+
+    // UI Elements
+    const input = document.getElementById('pdfInput');
+    const button = document.getElementById('processBtn');
+    const status = document.getElementById('status');
+    const progressBar = document.getElementById('progressBar');
+    const resolutionSlider = document.getElementById('resolutionSlider');
+    const resolutionValue = document.getElementById('resolutionValue');
+    const imageFormat = document.getElementById('imageFormat');
+    const jpegOptions = document.getElementById('jpegOptions');
+    const jpegQuality = document.getElementById('jpegQuality');
+    const jpegQualityValue = document.getElementById('jpegQualityValue');
+    const enhanceText = document.getElementById('enhanceText');
+
+    // Event listeners
+    input.addEventListener('change', () => {
+      button.disabled = !input.files.length;
+      status.textContent = input.files.length ? "Ready to process" : "Select a PDF file to begin";
+    });
+
+    resolutionSlider.addEventListener('input', () => {
+      const value = resolutionSlider.value / 10;
+      resolutionValue.textContent = `${value.toFixed(1)}x`;
+    });
+
+    imageFormat.addEventListener('change', () => {
+      jpegOptions.style.display = imageFormat.value === 'jpeg' ? 'block' : 'none';
+    });
+
+    jpegQuality.addEventListener('input', () => {
+      jpegQualityValue.textContent = `${jpegQuality.value}%`;
+    });
+
+    button.addEventListener('click', async () => {
+      const file = input.files[0];
+      if (!file) {
+        alert("Please select a PDF.");
+        return;
+      }
+
+      try {
+        button.disabled = true;
+        progressBar.style.width = '0%';
+        progressBar.textContent = '0%';
+        
+        status.textContent = "Initializing OCR engine...";
+        
+        // Initialize Tesseract with proper API for v4
+        let totalPages = 0;
+        let currentPage = 0;
+        
+        // Create Tesseract worker with logger
+        const worker = await Tesseract.createWorker({
+          logger: m => {
+            if (m.status && currentPage) {
+              const statusMessage = `Page ${currentPage}: ${m.status}\nProgress: ${Math.round(m.progress*100)}%`;
+              status.textContent = statusMessage + "\n" + status.textContent.split("\n").slice(1).join("\n");
+              
+              if (m.progress) {
+                const overallProgress = ((currentPage-1 + m.progress)/totalPages)*100;
+                progressBar.style.width = `${overallProgress}%`;
+                progressBar.textContent = `${Math.round(overallProgress)}%`;
+              }
+            }
+          },
+          errorHandler: err => {
+            console.error("OCR Error:", err);
+            status.textContent = `OCR Error: ${err.message || err}\n` + status.textContent;
+          }
+        });
+        
+        await worker.loadLanguage('eng');
+        await worker.initialize('eng');
+        await worker.setParameters({
+          tessedit_pageseg_mode: '6', // Assume a single uniform block of text
+          tessedit_ocr_engine_mode: '1', // LSTM only
+          preserve_interword_spaces: '1',
+          user_defined_dpi: '300' // Higher DPI for better accuracy
+        });
+
+        status.textContent = "Reading PDF...\n" + status.textContent;
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        totalPages = pdf.numPages;
+
+        // Get the first page to determine dimensions
+        const firstPage = await pdf.getPage(1);
+        const originalViewport = firstPage.getViewport({ scale: 1.0 });
+        
+        // Create new PDF with the same dimensions as original
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({
+          orientation: originalViewport.width > originalViewport.height ? 'landscape' : 'portrait',
+          unit: 'pt',
+          format: [originalViewport.width, originalViewport.height],
+          compress: true
+        });
+
+        // Get resolution scale from slider
+        const resolutionScale = resolutionSlider.value / 10;
+        status.textContent = `Using resolution scale: ${resolutionScale.toFixed(1)}x\n` + status.textContent;
+
+        for (currentPage = 1; currentPage <= totalPages; currentPage++) {
+          status.textContent = `Processing page ${currentPage} of ${totalPages}...\n` + status.textContent;
+          
+          // Get page info
+          const page = await pdf.getPage(currentPage);
+          const viewport = page.getViewport({ scale: resolutionScale }); // User-selected resolution
+          
+          // Create a high-resolution canvas for OCR
+          const canvas = document.createElement("canvas");
+          const context = canvas.getContext("2d", { willReadFrequently: true });
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+          
+          // Disable image smoothing for sharper text edges
+          context.imageSmoothingEnabled = false;
+          
+          await page.render({
+            canvasContext: context,
+            viewport,
+            intent: 'print' // Use print intent for better quality
+          }).promise;
+          
+          // Image preprocessing for better OCR if enhanced text option is checked
+          if (enhanceText.checked) {
+            enhanceCanvasForOCR(canvas, context);
+          }
+          
+          // Determine image format and quality
+          let imgData;
+          if (imageFormat.value === 'png') {
+            imgData = canvas.toDataURL('image/png');
+          } else {
+            const quality = parseInt(jpegQuality.value) / 100;
+            imgData = canvas.toDataURL('image/jpeg', quality);
+          }
+          
+          // Run OCR with better configuration
+          status.textContent = `Running OCR on page ${currentPage}...\n` + status.textContent;
+          const { data } = await worker.recognize(canvas);
+          const text = data.text;
+          const hocr = data.hocr;
+
+          // Set up a new page with original dimensions (after first page)
+          if (currentPage > 1) {
+            const currentPageViewport = page.getViewport({ scale: 1.0 });
+            doc.addPage([currentPageViewport.width, currentPageViewport.height]);
+          }
+          
+          // Add image to cover the entire page with exact dimensions
+          doc.addImage(
+            imgData, 
+            imageFormat.value.toUpperCase(), 
+            0, 
+            0, 
+            doc.internal.pageSize.getWidth(), 
+            doc.internal.pageSize.getHeight()
+          );
+
+          // Add OCR text as properly positioned invisible layer
+          if (text.trim()) {
+            // Make text truly invisible but still searchable
+            doc.setTextColor(0, 0, 0);
+            doc.setFillColor(255, 255, 255);
+            doc.setFontSize(10);
+            doc.setFont('helvetica', 'normal');
+            
+            // Use rendering mode 3 which makes text invisible but still searchable
+            doc.text("", 0, 0, { renderingMode: "invisible" });
+            
+            // Calculate scaling factor between OCR canvas and PDF page
+            const scaleX = doc.internal.pageSize.getWidth() / canvas.width;
+            const scaleY = doc.internal.pageSize.getHeight() / canvas.height;
+            
+            // Try to use hOCR data if available for better positioning
+            if (hocr) {
+              const textBlocks = parseHOCR(hocr);
+              for (const block of textBlocks) {
+                const x = block.left * scaleX;
+                const y = block.top * scaleY;
+                doc.text(block.text, x, y, { renderingMode: "invisible" });
+              }
+            } else {
+              // Fallback to simple line-by-line text
+              const lines = text.split('\n').filter(line => line.trim());
+              let y = 20;
+              for (let line of lines) {
+                doc.text(line, 20, y, { renderingMode: "invisible" });
+                y += 12;
+              }
+            }
+          }
+        }
+
+        status.textContent = "Finalizing PDF...\n" + status.textContent;
+        await worker.terminate();
+        
+        // Save with original filename plus searchable suffix
+        const outputFilename = file.name.replace('.pdf', '') + '_searchable.pdf';
+        doc.save(outputFilename);
+        
+        status.textContent = `Conversion complete! Saved as ${outputFilename}\n` + status.textContent;
+        progressBar.style.width = '100%';
+        progressBar.textContent = '100%';
+      } catch (error) {
+        console.error("Error:", error);
+        status.textContent = `Error: ${error.message || error}\n` + status.textContent;
+        alert("An error occurred during processing. See console for details.");
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    // Enhance canvas to improve OCR text recognition
+    function enhanceCanvasForOCR(canvas, ctx) {
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const data = imageData.data;
+      
+      // Apply basic image enhancement for text
+      for (let i = 0; i < data.length; i += 4) {
+        // Get RGB values
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        
+        // Calculate grayscale value
+        const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+        
+        // Apply contrast enhancement
+        const threshold = 150;
+        const newValue = gray < threshold ? 0 : 255;
+        
+        // Set RGB to new value (keeping alpha unchanged)
+        data[i] = data[i + 1] = data[i + 2] = newValue;
+      }
+      
+      // Put the modified image data back on the canvas
+      ctx.putImageData(imageData, 0, 0);
+    }
+
+    // Simple hOCR parser for better text positioning
+    function parseHOCR(hocrString) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(hocrString, "text/html");
+      const words = doc.querySelectorAll('.ocrx_word');
+      const blocks = [];
+      
+      words.forEach(word => {
+        const title = word.getAttribute('title');
+        const coords = title.match(/bbox (\d+) (\d+) (\d+) (\d+)/);
+        if (coords) {
+          blocks.push({
+            text: word.textContent,
+            left: parseInt(coords[1]),
+            top: parseInt(coords[2]),
+            right: parseInt(coords[3]),
+            bottom: parseInt(coords[4])
+          });
+        }
+      });
+      
+      return blocks;
+    }
+  </script>
+</body>
+</html>

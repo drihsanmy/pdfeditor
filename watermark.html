@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Add Watermark to PDF</title>
+  <script src="https://unpkg.com/pdf-lib/dist/pdf-lib.min.js"></script>
+<style>
+  :root {
+    --primary-color: #4285f4;
+    --secondary-color: #f1f3f4;
+    --accent-color: #34a853;
+    --danger-color: #ea4335;
+    --text-color: #202124;
+    --light-text: #5f6368;
+    --border-color: #dadce0;
+  }
+  
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  
+  body {
+    font-family: 'Roboto', Arial, sans-serif;
+    line-height: 1.6;
+    color: var(--text-color);
+    background-color: #f8f9fa;
+    padding: 20px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  
+  h2 {
+    color: var(--primary-color);
+    text-align: center;
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border-color);
+  }
+  
+  label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: 500;
+  }
+  
+  input[type="file"] {
+    padding: 10px 15px;
+    border-radius: 4px;
+    border: 1px solid var(--border-color);
+    background-color: white;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-size: 14px;
+    width: 100%;
+    margin-bottom: 15px;
+  }
+  
+  input[type="text"],
+  input[type="number"] {
+    padding: 10px 15px;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    font-size: 14px;
+    width: 100%;
+    margin-bottom: 15px;
+  }
+  
+  input[type="color"] {
+    width: 60px;
+    height: 40px;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    margin-bottom: 15px;
+    cursor: pointer;
+  }
+  
+  button {
+    padding: 10px 15px;
+    border-radius: 4px;
+    border: none;
+    background-color: var(--accent-color);
+    color: white;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-size: 14px;
+    width: 100%;
+    margin-top: 10px;
+  }
+  
+  button:hover {
+    background-color: #2d9246;
+  }
+  
+  .form-group {
+    margin-bottom: 15px;
+  }
+  
+  @media (min-width: 768px) {
+    .input-row {
+      display: flex;
+      gap: 15px;
+    }
+    
+    .input-row .form-group {
+      flex: 1;
+    }
+    
+    button {
+      max-width: 300px;
+      margin: 20px auto 0;
+    }
+  }
+</style>
+</head>
+<body>
+  <h2>Add Watermark to PDF</h2>
+
+  <label for="pdfFile">Upload PDF:</label>
+  <input type="file" id="pdfFile" accept="application/pdf" />
+
+  <label for="watermarkText">Watermark Text:</label>
+  <input type="text" id="watermarkText" placeholder="Enter watermark text" />
+
+  <label for="fontSize">Font Size:</label>
+  <input type="number" id="fontSize" value="20" />
+
+  <label for="spacing">Spacing (pixels):</label>
+  <input type="number" id="spacing" value="300" />
+
+  <label for="color">Watermark Color:</label>
+  <input type="color" id="color" value="#cccccc" />
+
+  <button onclick="addWatermark()">Add Watermark</button>
+
+  <script>
+    async function addWatermark() {
+      const fileInput = document.getElementById('pdfFile');
+      const text = document.getElementById('watermarkText').value;
+      const fontSize = parseInt(document.getElementById('fontSize').value);
+      const spacing = parseInt(document.getElementById('spacing').value);
+      const colorHex = document.getElementById('color').value;
+
+      if (!fileInput.files.length || !text) {
+        alert('Please upload a PDF and enter watermark text.');
+        return;
+      }
+
+      const file = fileInput.files[0];
+      const arrayBuffer = await file.arrayBuffer();
+      const pdfDoc = await PDFLib.PDFDocument.load(arrayBuffer);
+      const pages = pdfDoc.getPages();
+      const rgbColor = hexToRgb(colorHex);
+
+      const font = await pdfDoc.embedFont(PDFLib.StandardFonts.Helvetica);
+
+      pages.forEach(page => {
+        const { width, height } = page.getSize();
+        for (let y = 0; y < height; y += spacing) {
+          for (let x = 0; x < width; x += spacing) {
+            page.drawText(text, {
+              x: x,
+              y: y,
+              size: fontSize,
+              font,
+              color: PDFLib.rgb(rgbColor.r / 255, rgbColor.g / 255, rgbColor.b / 255),
+              rotate: PDFLib.degrees(45),
+              opacity: 0.2
+            });
+          }
+        }
+      });
+
+      const pdfBytes = await pdfDoc.save();
+      const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'watermarked.pdf';
+      a.click();
+    }
+
+    function hexToRgb(hex) {
+      const bigint = parseInt(hex.replace('#', ''), 16);
+      return {
+        r: (bigint >> 16) & 255,
+        g: (bigint >> 8) & 255,
+        b: bigint & 255
+      };
+    }
+  </script>
+</body>
+</html>

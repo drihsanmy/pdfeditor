@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDF Merger</title>
+  <style>
+  :root {
+    --primary-color: #4285f4;
+    --secondary-color: #f1f3f4;
+    --accent-color: #34a853;
+    --danger-color: #ea4335;
+    --text-color: #202124;
+    --light-text: #5f6368;
+    --border-color: #dadce0;
+  }
+  
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  
+  body {
+    font-family: 'Roboto', Arial, sans-serif;
+    line-height: 1.6;
+    color: var(--text-color);
+    background-color: #f8f9fa;
+    padding: 20px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  
+  h1 {
+    color: var(--primary-color);
+    text-align: center;
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border-color);
+  }
+  
+  button, input[type="file"] {
+    padding: 10px 15px;
+    border-radius: 4px;
+    border: none;
+    background-color: var(--primary-color);
+    color: white;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-size: 14px;
+    margin-bottom: 15px;
+  }
+  
+  input[type="file"] {
+    background-color: white;
+    color: var(--text-color);
+    border: 1px solid var(--border-color);
+  }
+  
+  button:hover {
+    background-color: #3367d6;
+  }
+  
+  button.danger {
+    background-color: var(--danger-color);
+  }
+  
+  button.danger:hover {
+    background-color: #d33426;
+  }
+  
+  button.success {
+    background-color: var(--accent-color);
+  }
+  
+  button.success:hover {
+    background-color: #2d9246;
+  }
+  
+  input[type="text"], input[type="number"], select {
+    padding: 10px 15px;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    font-size: 14px;
+    width: 100%;
+    margin-bottom: 15px;
+  }
+  
+  .form-group {
+    margin-bottom: 15px;
+  }
+  
+  label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: 500;
+  }
+  
+  .checkbox-label {
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+  }
+  
+  .checkbox-label input {
+    margin-right: 8px;
+  }
+  
+  #file-list {
+    list-style: none;
+    margin: 15px 0;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    max-height: 300px;
+    overflow-y: auto;
+    background-color: white;
+  }
+  
+  #file-list li {
+    padding: 10px 15px;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  
+  #file-list li:last-child {
+    border-bottom: none;
+  }
+  
+  .file-actions {
+    display: flex;
+    gap: 5px;
+  }
+  
+  .file-actions button {
+    padding: 5px 8px;
+    font-size: 12px;
+    margin-bottom: 0;
+  }
+  
+  .download-link {
+    display: inline-block;
+    padding: 10px 15px;
+    background-color: var(--accent-color);
+    color: white;
+    text-decoration: none;
+    border-radius: 4px;
+    transition: background-color 0.2s ease;
+  }
+  
+  .download-link:hover {
+    background-color: #2d9246;
+  }
+  
+  @media (max-width: 768px) {
+    .file-actions {
+      flex-direction: column;
+    }
+  }
+</style>
+</head>
+<body>
+  <h1>Merge PDF</h1>
+  
+  <div class="form-group">
+    <input type="file" id="pdf-files" multiple accept="application/pdf">
+    <button onclick="addFiles()">Add Files</button>
+  </div>
+  
+  <h3>Selected Files:</h3>
+  <ul id="file-list"></ul>
+  
+  <div class="form-group">
+    <label class="checkbox-label">
+      <input type="checkbox" id="enable-page-numbering" checked> Enable Page Numbering
+    </label>
+  </div>
+  
+  <div class="form-group">
+    <label>Start Numbering From:</label>
+    <input type="number" id="start-number" value="1" min="1">
+  </div>
+  
+  <div class="form-group">
+    <label>Omit Pages (comma separated):</label>
+    <input type="text" id="omit-pages" placeholder="e.g. 1,2,10">
+  </div>
+  
+  <button class="success" onclick="mergePDFs()">Merge PDFs</button>
+  
+  <a id="download-link" class="download-link" style="display:none;">Download Merged PDF</a>
+
+  <!-- JavaScript Libraries -->
+  <script src="https://unpkg.com/pdf-lib/dist/pdf-lib.min.js"></script>
+  
+  <script>
+    // PDF Merger functionality
+    let selectedFiles = [];
+    
+    function addFiles() {
+      const input = document.getElementById('pdf-files');
+      for (const file of input.files) {
+        selectedFiles.push(file);
+      }
+      input.value = ''; // clear selection
+      renderFileList();
+    }
+    
+    function renderFileList() {
+      const list = document.getElementById('file-list');
+      list.innerHTML = '';
+      selectedFiles.forEach((file, index) => {
+        const li = document.createElement('li');
+        li.textContent = file.name;
+        
+        const actionsDiv = document.createElement('div');
+        actionsDiv.className = 'file-actions';
+        
+        const upBtn = document.createElement('button');
+        upBtn.textContent = '↑';
+        upBtn.onclick = () => moveFile(index, -1);
+        
+        const downBtn = document.createElement('button');
+        downBtn.textContent = '↓';
+        downBtn.onclick = () => moveFile(index, 1);
+        
+        const removeBtn = document.createElement('button');
+        removeBtn.textContent = '✖';
+        removeBtn.className = 'danger';
+        removeBtn.onclick = () => removeFile(index);
+        
+        actionsDiv.appendChild(upBtn);
+        actionsDiv.appendChild(downBtn);
+        actionsDiv.appendChild(removeBtn);
+        li.appendChild(actionsDiv);
+        
+        list.appendChild(li);
+      });
+    }
+    
+    function moveFile(index, direction) {
+      const newIndex = index + direction;
+      if (newIndex < 0 || newIndex >= selectedFiles.length) return;
+      [selectedFiles[index], selectedFiles[newIndex]] = [selectedFiles[newIndex], selectedFiles[index]];
+      renderFileList();
+    }
+    
+    function removeFile(index) {
+      selectedFiles.splice(index, 1);
+      renderFileList();
+    }
+    
+    async function mergePDFs() {
+      if (selectedFiles.length === 0) {
+        alert('No files selected.');
+        return;
+      }
+      
+      try {
+        const mergedPdf = await PDFLib.PDFDocument.create();
+        let totalPageCount = 0;
+        const loadedPdfs = [];
+        
+        // Load all PDFs
+        for (const file of selectedFiles) {
+          const arrayBuffer = await file.arrayBuffer();
+          const pdf = await PDFLib.PDFDocument.load(arrayBuffer);
+          loadedPdfs.push(pdf);
+          totalPageCount += pdf.getPageCount();
+        }
+        
+        let pageNumber = parseInt(document.getElementById('start-number').value) || 1;
+        const omitPagesInput = document.getElementById('omit-pages').value;
+        const omitPages = omitPagesInput
+          .split(',')
+          .map(num => parseInt(num.trim()))
+          .filter(num => !isNaN(num)); // ensure all are numbers
+        
+        for (const pdf of loadedPdfs) {
+          const copiedPages = await mergedPdf.copyPages(pdf, pdf.getPageIndices());
+          copiedPages.forEach((page) => {
+            mergedPdf.addPage(page);
+          });
+        }
+        
+        const enablePageNumbering = document.getElementById('enable-page-numbering').checked;
+        const pages = mergedPdf.getPages();
+        
+        if (enablePageNumbering) {
+          const font = await mergedPdf.embedFont(PDFLib.StandardFonts.Helvetica);
+          pages.forEach((page, idx) => {
+            const pageIndex = idx + 1; // human counting starts at 1
+            if (!omitPages.includes(pageIndex)) {
+              const { width } = page.getSize();
+              page.drawText(`Page ${pageNumber}`, {
+                x: width / 2 - 20,
+                y: 20,
+                size: 10,
+                font: font,
+                color: PDFLib.rgb(0, 0, 0)
+              });
+              pageNumber++;
+            }
+          });
+        }
+        
+        const mergedPdfBytes = await mergedPdf.save();
+        const blob = new Blob([mergedPdfBytes], { type: 'application/pdf' });
+        const url = URL.createObjectURL(blob);
+        
+        const downloadLink = document.getElementById('download-link');
+        downloadLink.href = url;
+        downloadLink.download = 'merged.pdf';
+        downloadLink.style.display = 'inline';
+      } catch (error) {
+        console.error('Error merging PDFs:', error);
+        alert('An error occurred while merging PDFs. Please try again.');
+      }
+    }
+  </script>
+</body>
+</html>
